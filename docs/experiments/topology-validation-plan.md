@@ -7,6 +7,8 @@
 
 > **Scope gate:** This document defines experiments for evaluating ADR-0002. Approval of this plan does not close Phase 0, approve Phase 1, authorize implementation of the proposed topology architecture, or authorize merging PR #8. Experiments may produce evidence and prototypes only within their individually approved scope.
 
+> **Required revision addendum:** Read [topology-validation-revision-addendum.md](topology-validation-revision-addendum.md) together with this plan. The addendum supersedes this document wherever it adds stricter execution requirements or conflicts with the original illustrative configuration template. The machine-readable configuration schema is [topology-experiment.schema.json](schemas/topology-experiment.schema.json). The original template is not executable by itself.
+
 ## 1. Purpose and decision questions
 
 This plan turns ADR-0002's measurement contract into falsifiable experiments. It does not select a final topology representation or silently promote an experimental method to the project baseline.
