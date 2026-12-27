@@ -279,95 +279,95 @@ The following is a schema sketch, not a set of approved default values. Every ru
 
 ```yaml
 experiment:
-  id: REQUIRED
-  hypothesis: REQUIRED
+  id: null
+  hypothesis: null
   status: exploratory  # exploratory | calibrated | confirmatory
-  code_revision: REQUIRED
-  field_fixture: REQUIRED
+  code_revision: null
+  field_fixture: null
   ground_truth:
     class: G1  # G1 | G2 | G3 | G4 | G5
-    provenance: REQUIRED
+    provenance: null
     independent_of_candidate: true
     continuous_and_discrete_truth_separated: true
 
 grid:
-  width: REQUIRED
-  height: REQUIRED
-  spacing_x: REQUIRED
-  spacing_y: REQUIRED
-  boundary_policy: REQUIRED
-  connectivity: REQUIRED
-  flat_and_tie_policy: REQUIRED
+  width: null
+  height: null
+  spacing_x: null
+  spacing_y: null
+  boundary_policy: null
+  connectivity: null
+  flat_and_tie_policy: null
 
 representation:
   candidates: [contour_merge_tree, lightweight_watershed, forman_morse_smale]
-  selected_candidate: REQUIRED
-  filtration: REQUIRED
-  scalar_extension_to_cells: REQUIRED
+  selected_candidate: null
+  filtration: null
+  scalar_extension_to_cells: null
 
 validation:
   internal_invariants:
-    hard_rules: REQUIRED
-    soft_metrics: REQUIRED
+    hard_rules: null
+    soft_metrics: null
   external_truth:
-    critical_point_metrics: REQUIRED
-    pairing_metrics: REQUIRED
-    watershed_ari: REQUIRED
-    boundary_distance: REQUIRED
-    geometry_metrics: REQUIRED
+    critical_point_metrics: null
+    pairing_metrics: null
+    watershed_ari: null
+    boundary_distance: null
+    geometry_metrics: null
   thresholds:
-    value: REQUIRED
-    units: REQUIRED
-    scale_definition: REQUIRED
+    value: null
+    units: null
+    scale_definition: null
     calibration_status: uncalibrated
-    provenance: REQUIRED
+    provenance: null
   regions:
-    partition_method: REQUIRED
-    parameters: REQUIRED
-    sensitivity_sweep: REQUIRED
+    partition_method: null
+    parameters: null
+    sensitivity_sweep: null
 
 scheduling:
-  policy: REQUIRED  # baseline | rate_heuristic | epsilon_trigger | hybrid
-  persistence_threshold: REQUIRED
+  policy: null  # baseline | rate_heuristic | epsilon_trigger | hybrid
+  persistence_threshold: null
   epsilon_trigger:
     enabled: false
     norm: infinity
     field_and_filtration_compatibility_checked: false
   rate_heuristic:
-    observable: REQUIRED
-    support_semantics: REQUIRED  # fixed | tracked
-    tracking_rule: REQUIRED
-    history_window_steps: REQUIRED
-    eta: REQUIRED
+    observable: null
+    support_semantics: null  # fixed | tracked
+    tracking_rule: null
+    history_window_steps: null
+    eta: null
   computational_bounds:
-    min_interval_steps: REQUIRED
-    max_interval_steps: REQUIRED
-    bound_conflict_policy: REQUIRED
+    min_interval_steps: null
+    max_interval_steps: null
+    bound_conflict_policy: null
 
 state_model:
-  quality_policy: REQUIRED
+  quality_policy: null
   freshness_reference: field_version_and_hash
   stale_template:
     observation_only: true
-    max_age_steps: REQUIRED
-    drift_limit: REQUIRED
+    max_age_steps: null
+    drift_limit: null
   regional_reliability:
-    partition_method: REQUIRED
-    failure_budget: REQUIRED
+    partition_method: null
+    failure_budget: null
 
 performance:
-  hardware: REQUIRED
-  software_versions: REQUIRED
+  hardware: null
+  software_versions: null
   target_grid_sizes: [256, 512, 1024]
   include_2048_if_memory_permits: true
-  runtime_budget: REQUIRED
-  memory_budget: REQUIRED
+  runtime_budget: null
+  memory_budget: null
 
 decision:
-  gates: REQUIRED
-  result: REQUIRED  # pass | conditional | fail | inconclusive
-  limitations: REQUIRED
-  follow_up_or_adr_action: REQUIRED
+  gates: null
+  result: null  # pass | conditional | fail | inconclusive
+  limitations: null
+  follow_up_or_adr_action: null
 ```
 
 No placeholder is an implicit default. If a required value is missing, the affected gate is not evaluated.
