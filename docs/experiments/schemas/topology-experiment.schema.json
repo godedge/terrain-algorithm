@@ -1,0 +1,774 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/godedge/terrain-algorithm/blob/experiments/topology-validation-plan/docs/experiments/schemas/topology-experiment.schema.json",
+  "title": "MSE-Land Topology Experiment Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "experiment",
+    "evolution",
+    "grid",
+    "representation",
+    "validation",
+    "scheduling",
+    "output",
+    "decision"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "experiment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "hypothesis",
+        "status",
+        "code_revision",
+        "seed",
+        "repetitions",
+        "warmup_runs",
+        "max_experiments_budget",
+        "field_fixture"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!REQUIRED$)(?!null$).+"
+        },
+        "hypothesis": {
+          "type": "string",
+          "minLength": 10
+        },
+        "status": {
+          "enum": [
+            "exploratory",
+            "calibrated",
+            "confirmatory"
+          ]
+        },
+        "code_revision": {
+          "type": "string",
+          "minLength": 7
+        },
+        "field_fixture": {
+          "type": "string",
+          "minLength": 1
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "repetitions": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "warmup_runs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_experiments_budget": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "evolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "driver",
+        "driver_revision",
+        "deferred_dependencies"
+      ],
+      "properties": {
+        "driver": {
+          "enum": [
+            "analytic_parametric",
+            "field_layer_stub",
+            "real_field_layer"
+          ]
+        },
+        "analytic_expression": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parameter_grid": {
+          "type": [
+            "object",
+            "array",
+            "null"
+          ]
+        },
+        "event_truth_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "driver_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deferred_dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "analytic_parametric"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "analytic_expression",
+              "parameter_grid",
+              "event_truth_path"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "field_layer_stub"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "properties": {
+              "deferred_dependencies": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "grid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height",
+        "spacing_x",
+        "spacing_y",
+        "boundary_policy",
+        "connectivity",
+        "flat_and_tie_policy"
+      ],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "spacing_x": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "spacing_y": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "boundary_policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "connectivity": {
+          "enum": [
+            "4",
+            "8",
+            "Dinf",
+            "MFD",
+            "cubical",
+            "triangulated"
+          ]
+        },
+        "flat_and_tie_policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "representation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate",
+        "adapter_version"
+      ],
+      "properties": {
+        "candidate": {
+          "enum": [
+            "contour_merge_tree",
+            "lightweight_watershed",
+            "forman_morse_smale"
+          ]
+        },
+        "adapter_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "filtration": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scalar_extension_to_cells": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cell_complex": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "candidate": {
+                "const": "forman_morse_smale"
+              }
+            },
+            "required": [
+              "candidate"
+            ]
+          },
+          "then": {
+            "required": [
+              "filtration",
+              "scalar_extension_to_cells",
+              "cell_complex"
+            ],
+            "properties": {
+              "filtration": {
+                "type": "string",
+                "minLength": 1
+              },
+              "scalar_extension_to_cells": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cell_complex": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ground_truth",
+        "thresholds",
+        "correctness_grid_sizes",
+        "scaling_grid_sizes",
+        "skipped_metrics"
+      ],
+      "properties": {
+        "ground_truth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "class",
+            "artifact_path",
+            "truth_sha256",
+            "generator",
+            "generator_revision",
+            "declared_at",
+            "provenance"
+          ],
+          "properties": {
+            "class": {
+              "enum": [
+                "G1",
+                "G2",
+                "G3",
+                "G4",
+                "G5"
+              ]
+            },
+            "artifact_path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "truth_sha256": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            },
+            "generator": {
+              "type": "string",
+              "minLength": 1
+            },
+            "generator_revision": {
+              "type": "string",
+              "minLength": 1
+            },
+            "declared_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "provenance": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "thresholds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "calibration_status",
+            "hard_gate_budgets"
+          ],
+          "properties": {
+            "calibration_status": {
+              "enum": [
+                "uncalibrated",
+                "calibrated"
+              ]
+            },
+            "hard_gate_budgets": {
+              "type": "object",
+              "minProperties": 1
+            }
+          }
+        },
+        "correctness_grid_sizes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 2
+          }
+        },
+        "scaling_grid_sizes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 16
+          }
+        },
+        "skipped_metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "reason"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "scheduling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy"
+      ],
+      "properties": {
+        "policy": {
+          "enum": [
+            "baseline",
+            "rate_heuristic",
+            "epsilon_trigger",
+            "hybrid"
+          ]
+        },
+        "persistence_threshold": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "event_significance_threshold": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "persistence_units": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "persistence_event_relationship": {
+          "enum": [
+            "identical",
+            "distinct_with_validation",
+            null
+          ]
+        },
+        "norm": {
+          "enum": [
+            "infinity",
+            "other",
+            null
+          ]
+        },
+        "filtration": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "field_extension_rule": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "compatibility_assertions": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "observable": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "support_semantics": {
+          "enum": [
+            "fixed",
+            "tracked",
+            null
+          ]
+        },
+        "tracking_rule": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "history_window_steps": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 3
+        },
+        "eta": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "policy": {
+                "enum": [
+                  "epsilon_trigger",
+                  "hybrid"
+                ]
+              }
+            },
+            "required": [
+              "policy"
+            ]
+          },
+          "then": {
+            "required": [
+              "persistence_threshold",
+              "event_significance_threshold",
+              "persistence_units",
+              "norm",
+              "filtration",
+              "field_extension_rule",
+              "compatibility_assertions"
+            ],
+            "properties": {
+              "persistence_threshold": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "event_significance_threshold": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "persistence_units": {
+                "type": "string",
+                "minLength": 1
+              },
+              "norm": {
+                "const": "infinity"
+              },
+              "filtration": {
+                "type": "string",
+                "minLength": 1
+              },
+              "field_extension_rule": {
+                "type": "string",
+                "minLength": 1
+              },
+              "compatibility_assertions": {
+                "type": "array",
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "policy": {
+                "enum": [
+                  "rate_heuristic",
+                  "hybrid"
+                ]
+              }
+            },
+            "required": [
+              "policy"
+            ]
+          },
+          "then": {
+            "required": [
+              "observable",
+              "support_semantics",
+              "history_window_steps",
+              "eta"
+            ],
+            "properties": {
+              "observable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "support_semantics": {
+                "enum": [
+                  "fixed",
+                  "tracked"
+                ]
+              },
+              "history_window_steps": {
+                "type": "integer",
+                "minimum": 3
+              },
+              "eta": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "support_semantics": {
+                "const": "tracked"
+              }
+            },
+            "required": [
+              "support_semantics"
+            ]
+          },
+          "then": {
+            "required": [
+              "tracking_rule"
+            ],
+            "properties": {
+              "tracking_rule": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metrics_path",
+        "timings_path",
+        "environment_path",
+        "artifacts_path",
+        "ledger_path",
+        "overwrite_policy"
+      ],
+      "properties": {
+        "metrics_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timings_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "environment_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifacts_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ledger_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "overwrite_policy": {
+          "const": "append_only"
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "result",
+        "limitations",
+        "follow_up_or_adr_action"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "pass",
+            "conditional",
+            "fail",
+            "inconclusive",
+            null
+          ]
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "follow_up_or_adr_action": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "experiment": {
+            "properties": {
+              "status": {
+                "const": "confirmatory"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "experiment"
+        ]
+      },
+      "then": {
+        "properties": {
+          "validation": {
+            "properties": {
+              "thresholds": {
+                "properties": {
+                  "calibration_status": {
+                    "const": "calibrated"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "experiment": {
+            "properties": {
+              "status": {
+                "const": "exploratory"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "experiment"
+        ]
+      },
+      "then": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "enum": [
+                  "conditional",
+                  "fail",
+                  "inconclusive",
+                  null
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
