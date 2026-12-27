@@ -81,31 +81,92 @@ Identity matching reports feature count and association candidate/matrix size. I
 
 ## 8. Configuration and output evidence
 
-The original YAML example is illustrative, not executable. Replace literal REQUIRED placeholders with null in the template and validate the parsed YAML object against the versioned JSON Schema at docs/experiments/schemas/topology-experiment.schema.json. The schema rejects missing required values, null for required values, empty strings, and literal placeholder strings REQUIRED/null. Validation fails before any experiment starts.
+The Draft 2020-12 JSON Schema at
+`docs/experiments/schemas/topology-experiment.schema.json` is the single
+authoritative configuration contract. The former YAML sketch in the plan is
+superseded. The canonical positive and negative fixtures are:
 
-Conditional fields are required only for the selected candidate or policy. For example, scalar_extension_to_cells is required for Forman experiments but not for contour-tree or lightweight watershed runs. E1 requires persistence threshold, units, compatible filtration/extension assertions, and norm. T1 requires observable, support semantics, tracking rule when tracked, history window, and eta. Confirmatory status requires calibrated hard-gate thresholds and a frozen config/hash. The validator rejects contradictory status/result combinations.
+- `docs/experiments/examples/example.config.valid.yaml`
+- `docs/experiments/examples/example.config.invalid.yaml`
 
-On successful validation, write config.resolved.yaml, compute config_sha256, and include both in the run report. Missing optional evidence produces not_evaluated or skipped with a reason, never an implicit pass.
+S0.0 adds the following executable contract artifacts:
 
-Every run receives a globally unique run_id that includes or references the resolved-config hash, code revision, fixture/truth hashes, seed, and run timestamp. Emit:
+- `tools/experiments/validate_topology_config.py`
+- `tests/experiments/test_topology_config_schema.py`
+- `requirements-experiments.txt`
+- `.github/workflows/topology-config-contract.yml`
 
-- metrics.json: metric name, value, unit, applicable gate, pre-registered budget, and outcome;
-- timings.json: separately measured stages, including preprocessing;
-- environment.json: OS, CPU, RAM, Python, NumPy, dependency versions, BLAS vendor/thread settings, and measurement-tool versions;
-- artifacts.json: paths, media types, and SHA-256 hashes for every input/output artifact;
-- append-only run ledger: one immutable entry per attempt, including FAIL and INCONCLUSIVE outcomes.
+The validator checks Draft 2020-12 schema validity, parses YAML safely, and
+uses a JSON Schema `FormatChecker`. Schema version 1.0 permits only the
+`analytic_parametric` driver; conditional driver inputs are non-null and
+non-empty. Confirmatory/calibrated configurations require calibrated
+thresholds. PASS requires calibrated thresholds, a calibrated or confirmatory
+status, all declared gates passing, and no skipped metric that is also listed
+as required. G4/G5 cannot produce correctness PASS. Repetition and grid-size
+minimums are enforced by the schema.
 
-A repeated run receives a new run_id. Existing run records must not be overwritten or deleted by the experiment runner. A retry links to the prior run_id and records the changed hypothesis/method and new pre-registered test. A human-authored decision is allowed, but report generation rejects PASS for exploratory status, uncalibrated hard gates, or gates with missing/skipped evidence.
+The date-time format is syntactically checked. The temporal assertion
+`declared_at <= run_start` remains a runtime preflight requirement and is not
+claimed as implemented by S0.0. Likewise, S0.0 does not yet verify that driver
+entrypoints or truth payloads exist, recompute payload hashes, freeze resolved
+configuration hashes, or provide an immutable ledger. Those belong to later
+S0 steps.
+
+A schema-valid configuration is necessary but not sufficient to execute an
+experiment. Before execution, runtime preflight must verify driver availability,
+driver output shape/dtype/finiteness, fixture existence, every payload hash,
+truth pre-registration time, and code/config revisions. Missing or mismatched
+evidence must stop execution; it must never be silently interpreted as zero
+error or PASS.
 
 ## 9. Experiment matrix and staged execution
 
-- **S0 — Infrastructure only:** analytic driver, frozen small-grid truth artifacts, candidate-neutral snapshot schema, JSON Schema validator, metrics/timings/ledger writer, and Windows measurement probe. S0 yields no topology correctness conclusion.
-- **S1 — Small-fixture correctness:** one lightweight critical-point + watershed candidate, 4x4/8x8 fixtures, external correctness metrics, and adversarial self-consistent-but-wrong cases. A small-fixture hard failure blocks scaling.
-- **S2 — Scheduling:** B0/T1/E1 on analytic sequences, including non-monotonic round-trip and intermediate events. Report missed events and cost separately.
-- **S3 — Scaling:** only S1-passing candidates, 256/512/1024; 2048 optional cost-only.
-- **Deferred:** full Forman feasibility spike, production MFD/Forman flow compatibility, full partition sensitivity matrix, G5 plausibility, and all-candidate full matrix. Each deferred item must state dependency, reason, and owner.
+S0 is split into independently reviewable deliverables. Completing one step
+does not imply that the next step is ready.
 
-The lightweight candidate is the first implementation slice for cost and execution reasons only. It is not preselected as the final representation. No candidate receives architecture preference from being tested first.
+- **S0.0 — Configuration contract (implemented on
+  `experiments/s0-0-config-contract`; pending local execution and independent
+  review):** authoritative schema, positive/negative YAML examples, validator,
+  regression tests, and CI. This step validates configuration shape and
+  selected cross-field constraints only.
+- **S0.1 — Driver and frozen truth artifacts (not yet implemented):** analytic
+  driver entrypoint, 4x4 and 8x8 frozen fixtures, manifest and payload-level
+  hashes, independent-generator checks, and destructive hash/pre-registration
+  tests.
+- **S0.2 — Candidate-neutral snapshot contract (not yet implemented):**
+  standalone snapshot schema and read-only adapter smoke tests, including
+  explicit capability semantics so unsupported output cannot masquerade as an
+  empty computed result.
+- **S0.3 — Evidence, ledger, and measurement harness (not yet implemented):**
+  metrics/timings/environment/artifact schemas, immutable hash-chained JSONL
+  ledger, retry linkage, stage-completeness checks, and Windows measurement
+  probes.
+
+**S0 exit gate:** all S0.0–S0.3 artifacts must exist; their positive tests and
+destructive negative tests must pass on a clean checkout; and the local
+execution report must show no formal-repository modifications. Deleting any
+required S0 artifact must cause preflight to stop with `S0_INCOMPLETE`.
+Until this gate is met, S1/S2/S3 outcomes are restricted to INCONCLUSIVE and
+must not be represented as topology correctness or scheduling evidence.
+
+- **S1 — Small-fixture correctness:** one lightweight critical-point +
+  watershed candidate, 4x4/8x8 fixtures, external correctness metrics, and
+  adversarial self-consistent-but-wrong cases. A small-fixture hard failure
+  blocks scaling.
+- **S2 — Scheduling:** B0/T1/E1 on identical analytic sequences, with
+  non-monotonic round-trip and intermediate events. Compare event recall at
+  matched analysis cost and report the recall/cost Pareto frontier; report
+  missed events and total cost separately.
+- **S3 — Scaling:** only S1-passing candidates, 256/512/1024; 2048 optional
+  cost-only.
+- **Deferred:** full Forman feasibility spike, production MFD/Forman flow
+  compatibility, full partition sensitivity matrix, G5 plausibility, and
+  all-candidate full matrix. Each deferred item must state dependency, reason,
+  and owner.
+
+The lightweight candidate is the first implementation slice for cost and
+execution reasons only. It is not preselected as the final representation. No
+candidate receives architecture preference from being tested first.
 
 ## 10. Required non-claims
 
@@ -123,6 +184,6 @@ Reports must not claim:
 
 ## 11. Scope and ownership
 
-This addendum authorizes no production implementation. After review, the local Agent may execute only the approved S0 infrastructure checks and report reproducible logs. It must not invent missing drivers, ground truth, or thresholds; it must not write core project algorithms or modify the formal repository. GPT-6 remains responsible for project code and documentation changes; DeepSeek independently reviews mathematical and topological validity; Yuanbao independently reviews engineering and experimental validity; the user retains final approval.
+This addendum authorizes no production implementation. The local Agent may execute only explicitly approved S0 checks and report reproducible logs; it must not invent missing drivers, ground truth, or thresholds, write core project algorithms, or modify the formal repository. GPT-6 remains responsible for project code and documentation changes. Yuanbao HY4 independently reviews engineering and experimental validity. DeepSeek is not a required PR-review gate in the current workflow. The user retains final approval.
 
 Phase 0's six outstanding review comments remain independent. Phase 0 remains open, and Phase 1 is not approved.
