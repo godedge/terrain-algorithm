@@ -11,7 +11,7 @@ import math
 
 import numpy as np
 
-from .terrain import Ridge
+from .terrain import Ridge, _require_finite, _require_integer
 
 
 @dataclass(frozen=True)
@@ -28,10 +28,19 @@ class RidgeNetworkConfig:
     sinuosity: float = 0.08
 
     def __post_init__(self) -> None:
-        if self.width < 8 or self.height < 8:
-            raise ValueError("network dimensions must both be >= 8")
-        if self.trunk_count < 1 or self.branches_per_trunk < 0:
-            raise ValueError("trunk_count must be positive and branch count non-negative")
+        _require_integer("width", self.width, 8)
+        _require_integer("height", self.height, 8)
+        _require_integer("seed", self.seed, 0)
+        _require_integer("trunk_count", self.trunk_count, 1)
+        _require_integer("branches_per_trunk", self.branches_per_trunk, 0)
+        for name, value in (
+            ("trunk_crest", self.trunk_crest),
+            ("branch_crest_ratio", self.branch_crest_ratio),
+            ("ridge_width", self.ridge_width),
+            ("branch_length_ratio", self.branch_length_ratio),
+            ("sinuosity", self.sinuosity),
+        ):
+            _require_finite(name, value)
         if self.trunk_crest < 0 or self.ridge_width <= 0:
             raise ValueError("crest must be non-negative and ridge_width positive")
         if not 0.0 <= self.branch_crest_ratio <= 1.0:
@@ -58,13 +67,7 @@ def _sample_polyline(points: tuple[tuple[float, float], ...], t: float) -> tuple
 
 
 def generate_ridge_network(config: RidgeNetworkConfig) -> tuple[Ridge, ...]:
-    """Create deterministic trunk-and-branch ridge polylines.
-
-    Trunks are broad, gently perturbed chords through the map. Branches attach
-    to sampled trunk positions and extend toward alternating sides. This gives
-    the heightfield generator a non-empty structural skeleton without asking
-    the user to hand-author every polyline.
-    """
+    """Create deterministic trunk-and-branch ridge polylines."""
     rng = np.random.default_rng(config.seed)
     width, height = config.width, config.height
     result: list[Ridge] = []
@@ -80,39 +83,29 @@ def generate_ridge_network(config: RidgeNetworkConfig) -> tuple[Ridge, ...]:
         )
         length = base_length * rng.uniform(0.82, 1.12)
         controls: list[tuple[float, float]] = []
-        for i, t in enumerate(np.linspace(-0.5, 0.5, 7)):
+        for t in np.linspace(-0.5, 0.5, 7):
             lateral = rng.normal(0.0, config.sinuosity * min(width, height))
             point = center + direction * (t * length) + normal * lateral
             controls.append(_clip_point((float(point[0]), float(point[1])), width, height))
         trunk_points = tuple(controls)
-        trunk = Ridge(
-            points=trunk_points,
-            crest=config.trunk_crest,
-            width=config.ridge_width,
-        )
-        result.append(trunk)
+        result.append(Ridge(points=trunk_points, crest=config.trunk_crest, width=config.ridge_width))
 
         for branch_index in range(config.branches_per_trunk):
-            # Keep attachments away from the trunk endpoints.
             t = float(rng.uniform(0.16, 0.84))
             anchor = np.array(_sample_polyline(trunk_points, t), dtype=np.float64)
             side = -1.0 if branch_index % 2 == 0 else 1.0
             bend = rng.uniform(-0.35, 0.35)
             branch_angle = math.atan2(normal[1] * side, normal[0] * side) + bend
-            branch_direction = np.array(
-                [math.cos(branch_angle), math.sin(branch_angle)], dtype=np.float64
-            )
+            branch_direction = np.array([math.cos(branch_angle), math.sin(branch_angle)], dtype=np.float64)
             branch_length = min(width, height) * config.branch_length_ratio * rng.uniform(0.7, 1.25)
-            branch_points: list[tuple[float, float]] = [_clip_point((float(anchor[0]), float(anchor[1])), width, height)]
+            branch_points: list[tuple[float, float]] = [
+                _clip_point((float(anchor[0]), float(anchor[1])), width, height)
+            ]
             for fraction in (0.35, 0.7, 1.0):
                 curvature = normal * (side * config.sinuosity * min(width, height) * fraction * 0.35)
                 point = anchor + branch_direction * (branch_length * fraction) + curvature
                 branch_points.append(_clip_point((float(point[0]), float(point[1])), width, height))
-            # A clipped branch can collapse at the boundary; discard degenerate geometry.
-            if any(
-                math.dist(branch_points[i], branch_points[i + 1]) > 1e-6
-                for i in range(len(branch_points) - 1)
-            ):
+            if any(math.dist(branch_points[i], branch_points[i + 1]) > 1e-6 for i in range(len(branch_points) - 1)):
                 result.append(
                     Ridge(
                         points=tuple(branch_points),
