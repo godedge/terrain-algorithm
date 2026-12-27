@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/godedge/terrain-algorithm/blob/experiments/topology-validation-plan/docs/experiments/schemas/topology-experiment.schema.json",
+  "$id": "https://raw.githubusercontent.com/godedge/terrain-algorithm/experiments/s0-0-config-contract/docs/experiments/schemas/topology-experiment.schema.json",
   "title": "MSE-Land Topology Experiment Configuration",
   "type": "object",
   "additionalProperties": false,
@@ -13,7 +13,9 @@
     "validation",
     "scheduling",
     "output",
-    "decision"
+    "decision",
+    "state_model",
+    "performance"
   ],
   "properties": {
     "schema_version": {
@@ -66,14 +68,7 @@
         },
         "code_revision": {
           "type": "string",
-          "minLength": 7,
-          "not": {
-            "enum": [
-              "REQUIRED",
-              "null",
-              ""
-            ]
-          }
+          "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$"
         },
         "field_fixture": {
           "type": "string",
@@ -92,7 +87,7 @@
         },
         "repetitions": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 5
         },
         "warmup_runs": {
           "type": "integer",
@@ -110,21 +105,27 @@
       "required": [
         "driver",
         "driver_revision",
-        "deferred_dependencies"
+        "deferred_dependencies",
+        "entrypoint",
+        "signature",
+        "t_grid",
+        "time_units",
+        "coordinate_convention",
+        "driver_sha256",
+        "event_times",
+        "fixture_coverage",
+        "analytic_expression",
+        "parameter_grid",
+        "event_truth_path",
+        "event_truth_sha256"
       ],
       "properties": {
         "driver": {
-          "enum": [
-            "analytic_parametric",
-            "field_layer_stub",
-            "real_field_layer"
-          ]
+          "const": "analytic_parametric"
         },
         "analytic_expression": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
+          "minLength": 1,
           "not": {
             "enum": [
               "REQUIRED",
@@ -134,17 +135,12 @@
           }
         },
         "parameter_grid": {
-          "type": [
-            "object",
-            "array",
-            "null"
-          ]
+          "type": "object",
+          "minProperties": 1
         },
         "event_truth_path": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
+          "minLength": 1,
           "not": {
             "enum": [
               "REQUIRED",
@@ -176,6 +172,122 @@
               ]
             }
           }
+        },
+        "event_truth_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "entrypoint": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "signature": {
+          "const": "z(x,y,t)->float64[H,W]"
+        },
+        "t_grid": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "number"
+          }
+        },
+        "time_units": {
+          "enum": [
+            "seconds",
+            "minutes",
+            "hours",
+            "days",
+            "dimensionless"
+          ]
+        },
+        "coordinate_convention": {
+          "enum": [
+            "grid_cell_centers",
+            "grid_vertices"
+          ]
+        },
+        "driver_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "event_times": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "time",
+              "event_type"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "minLength": 1,
+                "not": {
+                  "enum": [
+                    "REQUIRED",
+                    "null",
+                    ""
+                  ]
+                }
+              },
+              "time": {
+                "type": "number"
+              },
+              "event_type": {
+                "enum": [
+                  "merge",
+                  "split",
+                  "birth_death_birth",
+                  "round_trip",
+                  "transient_capture"
+                ]
+              }
+            }
+          }
+        },
+        "fixture_coverage": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "merge",
+              "split",
+              "birth_death_birth",
+              "round_trip",
+              "transient_capture"
+            ]
+          },
+          "allOf": [
+            {
+              "contains": {
+                "const": "merge"
+              }
+            },
+            {
+              "contains": {
+                "const": "split"
+              }
+            },
+            {
+              "contains": {
+                "const": "birth_death_birth"
+              }
+            },
+            {
+              "contains": {
+                "const": "round_trip"
+              }
+            },
+            {
+              "contains": {
+                "const": "transient_capture"
+              }
+            }
+          ]
         }
       },
       "allOf": [
@@ -194,25 +306,39 @@
             "required": [
               "analytic_expression",
               "parameter_grid",
-              "event_truth_path"
-            ]
-          }
-        },
-        {
-          "if": {
+              "event_truth_path",
+              "event_truth_sha256"
+            ],
             "properties": {
-              "driver": {
-                "const": "field_layer_stub"
-              }
-            },
-            "required": [
-              "driver"
-            ]
-          },
-          "then": {
-            "properties": {
-              "deferred_dependencies": {
-                "minItems": 1
+              "analytic_expression": {
+                "type": "string",
+                "minLength": 1,
+                "not": {
+                  "enum": [
+                    "REQUIRED",
+                    "null",
+                    ""
+                  ]
+                }
+              },
+              "parameter_grid": {
+                "type": "object",
+                "minProperties": 1
+              },
+              "event_truth_path": {
+                "type": "string",
+                "minLength": 1,
+                "not": {
+                  "enum": [
+                    "REQUIRED",
+                    "null",
+                    ""
+                  ]
+                }
+              },
+              "event_truth_sha256": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{64}$"
               }
             }
           }
@@ -413,7 +539,8 @@
         "thresholds",
         "correctness_grid_sizes",
         "scaling_grid_sizes",
-        "skipped_metrics"
+        "skipped_metrics",
+        "required_metrics"
       ],
       "properties": {
         "ground_truth": {
@@ -423,6 +550,8 @@
             "class",
             "artifact_path",
             "truth_sha256",
+            "truth_manifest_path",
+            "payload_hashes",
             "generator",
             "generator_revision",
             "declared_at",
@@ -485,13 +614,7 @@
             "declared_at": {
               "type": "string",
               "format": "date-time",
-              "not": {
-                "enum": [
-                  "REQUIRED",
-                  "null",
-                  ""
-                ]
-              }
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$"
             },
             "provenance": {
               "type": "string",
@@ -503,6 +626,119 @@
                   ""
                 ]
               }
+            },
+            "truth_manifest_path": {
+              "type": "string",
+              "minLength": 1,
+              "not": {
+                "enum": [
+                  "REQUIRED",
+                  "null",
+                  ""
+                ]
+              }
+            },
+            "payload_hashes": {
+              "type": "array",
+              "minItems": 6,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "sha256"
+                ],
+                "properties": {
+                  "name": {
+                    "enum": [
+                      "critical_points.json",
+                      "pairings.json",
+                      "basin_labels.npy",
+                      "boundary_mask.npy",
+                      "separatrix_mask.npy",
+                      "events.json"
+                    ]
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-fA-F0-9]{64}$"
+                  }
+                }
+              },
+              "allOf": [
+                {
+                  "contains": {
+                    "properties": {
+                      "name": {
+                        "const": "critical_points.json"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "properties": {
+                      "name": {
+                        "const": "pairings.json"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "properties": {
+                      "name": {
+                        "const": "basin_labels.npy"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "properties": {
+                      "name": {
+                        "const": "boundary_mask.npy"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "properties": {
+                      "name": {
+                        "const": "separatrix_mask.npy"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "properties": {
+                      "name": {
+                        "const": "events.json"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  }
+                }
+              ]
             }
           }
         },
@@ -522,25 +758,87 @@
             },
             "hard_gate_budgets": {
               "type": "object",
-              "minProperties": 1
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "unit",
+                  "calibration_status"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "unit": {
+                    "enum": [
+                      "seconds",
+                      "milliseconds",
+                      "bytes",
+                      "MiB",
+                      "grid_cells",
+                      "world_units",
+                      "fraction",
+                      "count",
+                      "dimensionless"
+                    ]
+                  },
+                  "calibration_status": {
+                    "const": "calibrated"
+                  }
+                }
+              }
             }
           }
         },
         "correctness_grid_sizes": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 2,
+          "uniqueItems": true,
           "items": {
             "type": "integer",
-            "minimum": 2
-          }
+            "minimum": 4
+          },
+          "allOf": [
+            {
+              "contains": {
+                "const": 4
+              }
+            },
+            {
+              "contains": {
+                "const": 8
+              }
+            }
+          ]
         },
         "scaling_grid_sizes": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 3,
+          "uniqueItems": true,
           "items": {
             "type": "integer",
-            "minimum": 16
-          }
+            "minimum": 256
+          },
+          "allOf": [
+            {
+              "contains": {
+                "const": 256
+              }
+            },
+            {
+              "contains": {
+                "const": 512
+              }
+            },
+            {
+              "contains": {
+                "const": 1024
+              }
+            }
+          ]
         },
         "skipped_metrics": {
           "type": "array",
@@ -552,14 +850,20 @@
             ],
             "properties": {
               "name": {
-                "type": "string",
-                "not": {
-                  "enum": [
-                    "REQUIRED",
-                    "null",
-                    ""
-                  ]
-                }
+                "enum": [
+                  "critical_point_precision",
+                  "critical_point_recall",
+                  "pairing_accuracy",
+                  "persistence_value_error",
+                  "watershed_ari",
+                  "boundary_symmetric_difference",
+                  "boundary_hausdorff",
+                  "boundary_hausdorff_p95",
+                  "ridge_geometry",
+                  "separatrix_geometry",
+                  "runtime",
+                  "peak_wset"
+                ]
               },
               "reason": {
                 "type": "string",
@@ -573,6 +877,27 @@
               }
             },
             "additionalProperties": false
+          }
+        },
+        "required_metrics": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "critical_point_precision",
+              "critical_point_recall",
+              "pairing_accuracy",
+              "persistence_value_error",
+              "watershed_ari",
+              "boundary_symmetric_difference",
+              "boundary_hausdorff",
+              "boundary_hausdorff_p95",
+              "ridge_geometry",
+              "separatrix_geometry",
+              "runtime",
+              "peak_wset"
+            ]
           }
         }
       }
@@ -722,6 +1047,10 @@
           ],
           "exclusiveMinimum": 0,
           "maximum": 1
+        },
+        "analysis_count_budget": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "allOf": [
@@ -747,7 +1076,8 @@
               "norm",
               "filtration",
               "field_extension_rule",
-              "compatibility_assertions"
+              "compatibility_assertions",
+              "analysis_count_budget"
             ],
             "properties": {
               "persistence_threshold": {
@@ -797,6 +1127,10 @@
               "compatibility_assertions": {
                 "type": "array",
                 "minItems": 1
+              },
+              "analysis_count_budget": {
+                "type": "integer",
+                "minimum": 1
               }
             }
           }
@@ -893,7 +1227,9 @@
         "environment_path",
         "artifacts_path",
         "ledger_path",
-        "overwrite_policy"
+        "overwrite_policy",
+        "run_dir_template",
+        "ledger_format"
       ],
       "properties": {
         "metrics_path": {
@@ -953,6 +1289,13 @@
         },
         "overwrite_policy": {
           "const": "append_only"
+        },
+        "run_dir_template": {
+          "type": "string",
+          "pattern": "\\{run_id\\}"
+        },
+        "ledger_format": {
+          "const": "jsonl"
         }
       }
     },
@@ -962,7 +1305,8 @@
       "required": [
         "result",
         "limitations",
-        "follow_up_or_adr_action"
+        "follow_up_or_adr_action",
+        "gates"
       ],
       "properties": {
         "result": {
@@ -970,14 +1314,15 @@
             "pass",
             "conditional",
             "fail",
-            "inconclusive",
-            null
+            "inconclusive"
           ]
         },
         "limitations": {
           "type": "array",
+          "minItems": 1,
           "items": {
             "type": "string",
+            "minLength": 1,
             "not": {
               "enum": [
                 "REQUIRED",
@@ -997,6 +1342,282 @@
               ""
             ]
           }
+        },
+        "gates": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "gate_id",
+              "outcome"
+            ],
+            "properties": {
+              "gate_id": {
+                "type": "string",
+                "minLength": 1,
+                "not": {
+                  "enum": [
+                    "REQUIRED",
+                    "null",
+                    ""
+                  ]
+                }
+              },
+              "outcome": {
+                "enum": [
+                  "pass",
+                  "fail",
+                  "not_evaluated"
+                ]
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "unit": {
+                "type": "string"
+              },
+              "budget": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "state_model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "quality_policy",
+        "freshness_reference",
+        "stale_template",
+        "regional_reliability"
+      ],
+      "properties": {
+        "quality_policy": {
+          "const": "hard_invariants_then_quantitative_budgets_v1"
+        },
+        "freshness_reference": {
+          "const": "field_version_and_hash"
+        },
+        "stale_template": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "observation_only",
+            "max_age_steps",
+            "drift_limit"
+          ],
+          "properties": {
+            "observation_only": {
+              "const": true
+            },
+            "max_age_steps": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "drift_limit": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "regional_reliability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "partition_method",
+            "failure_budget"
+          ],
+          "properties": {
+            "partition_method": {
+              "enum": [
+                "fixed_overlapping_windows",
+                "watershed_aligned",
+                "failure_density_clustering"
+              ]
+            },
+            "failure_budget": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      }
+    },
+    "performance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hardware",
+        "software_versions",
+        "target_grid_sizes",
+        "runtime_budget",
+        "memory_budget",
+        "blas_thread_mode",
+        "stages",
+        "measurement_tool_versions",
+        "include_2048_if_memory_permits"
+      ],
+      "properties": {
+        "hardware": {
+          "type": "string",
+          "minLength": 1,
+          "not": {
+            "enum": [
+              "REQUIRED",
+              "null",
+              ""
+            ]
+          }
+        },
+        "software_versions": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "target_grid_sizes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 256
+          },
+          "allOf": [
+            {
+              "contains": {
+                "const": 256
+              }
+            },
+            {
+              "contains": {
+                "const": 512
+              }
+            },
+            {
+              "contains": {
+                "const": 1024
+              }
+            }
+          ]
+        },
+        "runtime_budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "unit"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "unit": {
+              "enum": [
+                "seconds",
+                "milliseconds"
+              ]
+            }
+          }
+        },
+        "memory_budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "unit"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "unit": {
+              "enum": [
+                "bytes",
+                "MiB"
+              ]
+            }
+          }
+        },
+        "blas_thread_mode": {
+          "enum": [
+            "single_thread_and_default",
+            "single_thread_only",
+            "default_only"
+          ]
+        },
+        "stages": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "monitoring",
+              "extraction",
+              "simplification",
+              "identity_matching",
+              "consistency_validation",
+              "external_correctness",
+              "preprocessing"
+            ]
+          },
+          "allOf": [
+            {
+              "contains": {
+                "const": "monitoring"
+              }
+            },
+            {
+              "contains": {
+                "const": "extraction"
+              }
+            },
+            {
+              "contains": {
+                "const": "simplification"
+              }
+            },
+            {
+              "contains": {
+                "const": "identity_matching"
+              }
+            },
+            {
+              "contains": {
+                "const": "consistency_validation"
+              }
+            },
+            {
+              "contains": {
+                "const": "external_correctness"
+              }
+            },
+            {
+              "contains": {
+                "const": "preprocessing"
+              }
+            }
+          ]
+        },
+        "measurement_tool_versions": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "include_2048_if_memory_permits": {
+          "type": "boolean"
         }
       }
     }
