@@ -1629,7 +1629,7 @@
           "experiment": {
             "properties": {
               "status": {
-                "const": "confirmatory"
+                "const": "calibrated"
               }
             },
             "required": [
@@ -1650,29 +1650,117 @@
                   "calibration_status": {
                     "const": "calibrated"
                   }
-                }
+                },
+                "required": [
+                  "calibration_status"
+                ]
               }
-            }
+            },
+            "required": [
+              "thresholds"
+            ]
           }
-        }
+        },
+        "required": [
+          "validation"
+        ]
       }
     },
     {
       "if": {
         "properties": {
-          "experiment": {
+          "decision": {
             "properties": {
-              "status": {
-                "const": "exploratory"
+              "result": {
+                "const": "pass"
               }
             },
             "required": [
-              "status"
+              "result"
             ]
           }
         },
         "required": [
-          "experiment"
+          "decision"
+        ]
+      },
+      "then": {
+        "properties": {
+          "experiment": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "calibrated",
+                  "confirmatory"
+                ]
+              }
+            }
+          },
+          "validation": {
+            "properties": {
+              "thresholds": {
+                "properties": {
+                  "calibration_status": {
+                    "const": "calibrated"
+                  }
+                }
+              }
+            }
+          },
+          "decision": {
+            "properties": {
+              "gates": {
+                "minItems": 1,
+                "items": {
+                  "properties": {
+                    "outcome": {
+                      "const": "pass"
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              },
+              "limitations": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        "required": [
+          "experiment",
+          "validation",
+          "decision"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "validation": {
+            "properties": {
+              "ground_truth": {
+                "properties": {
+                  "class": {
+                    "enum": [
+                      "G4",
+                      "G5"
+                    ]
+                  }
+                },
+                "required": [
+                  "class"
+                ]
+              }
+            },
+            "required": [
+              "ground_truth"
+            ]
+          }
+        },
+        "required": [
+          "validation"
         ]
       },
       "then": {
@@ -1680,17 +1768,569 @@
           "decision": {
             "properties": {
               "result": {
-                "enum": [
-                  "conditional",
-                  "fail",
-                  "inconclusive",
-                  null
-                ]
+                "not": {
+                  "const": "pass"
+                }
               }
             }
-          }
+          },
+          "required": [
+            "decision"
+          ]
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "critical_point_precision"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "critical_point_precision"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "critical_point_recall"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "critical_point_recall"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "pairing_accuracy"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "pairing_accuracy"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "persistence_value_error"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "persistence_value_error"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "watershed_ari"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "watershed_ari"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "boundary_symmetric_difference"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "boundary_symmetric_difference"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "boundary_hausdorff"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "boundary_hausdorff"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "boundary_hausdorff_p95"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "boundary_hausdorff_p95"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "ridge_geometry"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "ridge_geometry"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "separatrix_geometry"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "separatrix_geometry"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "runtime"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "runtime"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "result": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "validation": {
+            "properties": {
+              "required_metrics": {
+                "contains": {
+                  "const": "peak_wset"
+                }
+              },
+              "skipped_metrics": {
+                "contains": {
+                  "properties": {
+                    "name": {
+                      "const": "peak_wset"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required_metrics",
+              "skipped_metrics"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "validation"
+        ]
+      },
+      "then": false
     }
   ]
 }
