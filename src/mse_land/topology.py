@@ -88,7 +88,7 @@ class RidgeGraph:
 def _project_point(
     point: tuple[float, float],
     points: tuple[tuple[float, float], ...],
-) -> tuple[float, float, int, float, float]:
+) -> tuple[float, float, float, int, float, float]:
     """Return distance, projected coordinate, segment index, t, and arc key."""
     px, py = point
     best = (math.inf, 0.0, 0.0, 0, 0.0, math.inf)
@@ -148,15 +148,15 @@ def build_ridge_graph(
     def key_for(point: tuple[float, float]) -> tuple[int, int]:
         return (round(point[0] / tolerance), round(point[1] / tolerance))
 
-    node_coordinates: dict[tuple[int, int], tuple[float, float]] = {}
     endpoint_keys: dict[tuple[int, str], tuple[int, int]] = {}
     parent_junctions: dict[int, list[tuple[float, tuple[int, int]]]] = {}
-    for ridge_index, side, point in (
-        (i, side, point)
-        for (i, side), point in endpoint_positions.items()
-    ):
-        endpoint_keys[(ridge_index, side)] = key_for(point)
-        node_coordinates.setdefault(key_for(point), point)
+    attached_endpoints = {child_endpoint for _, _, _, child_endpoint in attachments}
+    node_coordinates: dict[tuple[int, int], tuple[float, float]] = {}
+    for endpoint, point in endpoint_positions.items():
+        if endpoint not in attached_endpoints:
+            node_key = key_for(point)
+            endpoint_keys[endpoint] = node_key
+            node_coordinates.setdefault(node_key, point)
 
     for parent_index, arc, coordinate, child_endpoint in attachments:
         node_key = key_for(coordinate)
