@@ -1,0 +1,138 @@
+schema_version: "1.0"
+experiment:
+  id: "s0-0-contract-reference"
+  hypothesis: "The configuration contract rejects incomplete or non-comparable runs."
+  status: calibrated
+  code_revision: "0123456789abcdef0123456789abcdef01234567"
+  field_fixture: "docs/experiments/fixtures/analytic-4x4"
+  seed: 17
+  repetitions: 1
+  warmup_runs: 2
+  max_experiments_budget: 12
+
+evolution:
+  driver: analytic_parametric
+  driver_revision: "analytic-driver-v1"
+  deferred_dependencies: []
+  entrypoint: "mse_land.experiments.analytic_driver:make_field"
+  signature: "z(x,y,t)->float64[H,W]"
+  analytic_expression: null
+  parameter_grid:
+    amplitude: [0.0, 1.0]
+    center_x: [1.0, 2.0]
+  event_truth_path: "docs/experiments/fixtures/analytic-4x4/events.json"
+  event_truth_sha256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  t_grid: [0.0, 1.0, 2.0, 3.0, 4.0]
+  time_units: dimensionless
+  coordinate_convention: grid_cell_centers
+  driver_sha256: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  event_times:
+    - {event_id: "ev-merge", time: 1.0, event_type: merge}
+    - {event_id: "ev-split", time: 2.0, event_type: split}
+    - {event_id: "ev-bdb", time: 2.5, event_type: birth_death_birth}
+    - {event_id: "ev-roundtrip", time: 3.0, event_type: round_trip}
+    - {event_id: "ev-capture", time: 4.0, event_type: transient_capture}
+  fixture_coverage: [merge, split, birth_death_birth, round_trip, transient_capture]
+
+grid:
+  width: 8
+  height: 8
+  spacing_x: 1.0
+  spacing_y: 1.0
+  boundary_policy: closed_domain
+  connectivity: "4"
+  flat_and_tie_policy: deterministic_lexicographic
+
+representation:
+  candidate: lightweight_watershed
+  adapter_version: "adapter-v1"
+
+validation:
+  ground_truth:
+    class: G5
+    artifact_path: "docs/experiments/fixtures/analytic-4x4"
+    truth_sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    truth_manifest_path: "docs/experiments/fixtures/analytic-4x4/truth.json"
+    payload_hashes:
+      - {name: critical_points.json, sha256: "1111111111111111111111111111111111111111111111111111111111111111"}
+      - {name: pairings.json, sha256: "2222222222222222222222222222222222222222222222222222222222222222"}
+      - {name: basin_labels.npy, sha256: "3333333333333333333333333333333333333333333333333333333333333333"}
+      - {name: boundary_mask.npy, sha256: "4444444444444444444444444444444444444444444444444444444444444444"}
+      - {name: separatrix_mask.npy, sha256: "5555555555555555555555555555555555555555555555555555555555555555"}
+      - {name: events.json, sha256: "6666666666666666666666666666666666666666666666666666666666666666"}
+    generator: "independent-analytic-fixture-generator"
+    generator_revision: "fixture-v1"
+    declared_at: "2026-12-27T10:00:00Z"
+    provenance: "Hand-declared G2 fixture; placeholder hashes are replaced by generated artifact hashes before execution."
+  thresholds:
+    calibration_status: uncalibrated
+    hard_gate_budgets:
+      boundary_symmetric_difference:
+        value: 0.0
+        unit: fraction
+        calibration_status: calibrated
+      ridge_geometry:
+        value: 1.0
+        unit: grid_cells
+        calibration_status: calibrated
+  required_metrics: [boundary_symmetric_difference, ridge_geometry]
+  correctness_grid_sizes: [4, 8]
+  scaling_grid_sizes: [256, 512, 1024]
+  skipped_metrics: []
+
+scheduling:
+  policy: epsilon_trigger
+  persistence_threshold: 0.5
+  event_significance_threshold: 0.5
+  persistence_units: elevation_units
+  persistence_event_relationship: identical
+  norm: infinity
+  filtration: sublevel_elevation
+  field_extension_rule: fixed_nonnegative_linear_interpolation
+  compatibility_assertions: [same_grid, same_complex, same_filtration, same_scalar_units]
+  analysis_count_budget: 100
+
+state_model:
+  quality_policy: hard_invariants_then_quantitative_budgets_v1
+  freshness_reference: field_version_and_hash
+  stale_template:
+    observation_only: true
+    max_age_steps: 3
+    drift_limit: 0.1
+  regional_reliability:
+    partition_method: fixed_overlapping_windows
+    failure_budget: 0.05
+
+performance:
+  hardware: "Reference CI runner; replace with measured host before benchmark execution."
+  software_versions:
+    python: "3.12"
+    numpy: "declared-at-run-time"
+    psutil: "declared-at-run-time"
+  target_grid_sizes: [256, 512, 1024]
+  runtime_budget: {value: 60.0, unit: seconds}
+  memory_budget: {value: 2048, unit: MiB}
+  blas_thread_mode: single_thread_and_default
+  stages: [monitoring, extraction, simplification, identity_matching, consistency_validation, external_correctness, preprocessing]
+  measurement_tool_versions:
+    psutil: "declared-at-run-time"
+    threadpoolctl: "declared-at-run-time"
+  include_2048_if_memory_permits: true
+
+output:
+  metrics_path: "runs/{run_id}/metrics.json"
+  timings_path: "runs/{run_id}/timings.json"
+  environment_path: "runs/{run_id}/environment.json"
+  artifacts_path: "runs/{run_id}/artifacts.json"
+  ledger_path: "runs/ledger.jsonl"
+  overwrite_policy: append_only
+  run_dir_template: "runs/{run_id}"
+  ledger_format: jsonl
+
+decision:
+  result: pass
+  limitations: ["Reference contract example only; it is not an executed experiment result."]
+  follow_up_or_adr_action: "Replace illustrative hashes and environment metadata with frozen artifacts before any run."
+  gates:
+    - {gate_id: boundary_symmetric_difference, outcome: pass, value: 0.0, unit: fraction, budget: 0.0}
+    - {gate_id: ridge_geometry, outcome: pass, value: 0.0, unit: grid_cells, budget: 1.0}
