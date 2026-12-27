@@ -7,7 +7,7 @@
 
 > **Scope gate:** This document defines experiments for evaluating ADR-0002. Approval of this plan does not close Phase 0, approve Phase 1, authorize implementation of the proposed topology architecture, or authorize merging PR #8. Experiments may produce evidence and prototypes only within their individually approved scope.
 
-> **Required revision addendum:** Read [topology-validation-revision-addendum.md](topology-validation-revision-addendum.md) together with this plan. The addendum supersedes this document wherever it adds stricter execution requirements or conflicts with the original illustrative configuration template. The machine-readable configuration schema is [topology-experiment.schema.json](schemas/topology-experiment.schema.json). The original template is not executable by itself.
+> **Required revision addendum:** Read [topology-validation-revision-addendum.md](topology-validation-revision-addendum.md) together with this plan. The versioned JSON Schema is the sole configuration authority; the canonical positive and negative examples are in [examples/](examples/). S0.0 provides the validator and CI contract, but does not mean S0 or any topology experiment is complete.
 
 ## 1. Purpose and decision questions
 
@@ -273,104 +273,45 @@ Where possible, precompute field-layer routing / watershed arrays and use indexe
 
 Project-specific budgets must be declared before a candidate can pass the cost gate. Until then, report measurements as unqualified, not as a pass.
 
-## 10. Experiment configuration template
+## 10. Canonical experiment configuration
 
-The following is a schema sketch, not a set of approved default values. Every run must copy it into a versioned experiment config and fill all required fields. Values marked null must be explicitly supplied or the corresponding test remains exploratory.
+The machine-readable Draft 2020-12 schema at
+`docs/experiments/schemas/topology-experiment.schema.json` is the **single
+authoritative configuration contract**. The former YAML sketch in this section
+was illustrative and is superseded; it must not be copied or treated as a
+second schema.
 
-```yaml
-experiment:
-  id: null
-  hypothesis: null
-  status: exploratory  # exploratory | calibrated | confirmatory
-  code_revision: null
-  field_fixture: null
-  ground_truth:
-    class: G1  # G1 | G2 | G3 | G4 | G5
-    provenance: null
-    independent_of_candidate: true
-    continuous_and_discrete_truth_separated: true
+Canonical examples:
 
-grid:
-  width: null
-  height: null
-  spacing_x: null
-  spacing_y: null
-  boundary_policy: null
-  connectivity: null
-  flat_and_tie_policy: null
+- [example.config.valid.yaml](examples/example.config.valid.yaml) — positive
+  schema fixture. Its hashes and environment values are illustrative and must
+  be replaced by frozen, real artifacts before any experiment is run.
+- [example.config.invalid.yaml](examples/example.config.invalid.yaml) —
+  deliberately invalid fixture that must be rejected.
 
-representation:
-  candidates: [contour_merge_tree, lightweight_watershed, forman_morse_smale]
-  selected_candidate: null
-  filtration: null
-  scalar_extension_to_cells: null
+Validate a configuration from the repository root with:
 
-validation:
-  internal_invariants:
-    hard_rules: null
-    soft_metrics: null
-  external_truth:
-    critical_point_metrics: null
-    pairing_metrics: null
-    watershed_ari: null
-    boundary_distance: null
-    geometry_metrics: null
-  thresholds:
-    value: null
-    units: null
-    scale_definition: null
-    calibration_status: uncalibrated
-    provenance: null
-  regions:
-    partition_method: null
-    parameters: null
-    sensitivity_sweep: null
-
-scheduling:
-  policy: null  # baseline | rate_heuristic | epsilon_trigger | hybrid
-  persistence_threshold: null
-  epsilon_trigger:
-    enabled: false
-    norm: infinity
-    field_and_filtration_compatibility_checked: false
-  rate_heuristic:
-    observable: null
-    support_semantics: null  # fixed | tracked
-    tracking_rule: null
-    history_window_steps: null
-    eta: null
-  computational_bounds:
-    min_interval_steps: null
-    max_interval_steps: null
-    bound_conflict_policy: null
-
-state_model:
-  quality_policy: null
-  freshness_reference: field_version_and_hash
-  stale_template:
-    observation_only: true
-    max_age_steps: null
-    drift_limit: null
-  regional_reliability:
-    partition_method: null
-    failure_budget: null
-
-performance:
-  hardware: null
-  software_versions: null
-  target_grid_sizes: [256, 512, 1024]
-  include_2048_if_memory_permits: true
-  runtime_budget: null
-  memory_budget: null
-
-decision:
-  gates: null
-  result: null  # pass | conditional | fail | inconclusive
-  limitations: null
-  follow_up_or_adr_action: null
+```bash
+python -m pip install -r requirements-experiments.txt
+python tools/experiments/validate_topology_config.py docs/experiments/examples/example.config.valid.yaml
+python -m unittest discover -s tests/experiments -v
 ```
 
-No placeholder is an implicit default. If a required value is missing, the affected gate is not evaluated.
+The validator checks the schema itself with
+`Draft202012Validator.check_schema`, parses YAML with safe loading, and uses a
+`FormatChecker` for declared date-time formats. CI must validate the positive
+fixture, reject the negative fixture, and run the regression tests.
+
+A schema-valid configuration is not evidence that its referenced driver,
+truth artifacts, hashes, or measurements exist. Runtime preflight must verify
+those resources before execution. In particular, the illustrative example is
+not an executed result, its placeholder hashes are not valid evidence, and no
+PASS may be inferred from the example.
+
+S0.0 establishes only the configuration contract. Until the remaining S0
+deliverables and destructive acceptance tests are complete, S1/S2/S3 results
+must be recorded as INCONCLUSIVE and no topology correctness conclusion may be
+reported.
 
 ## 11. Failure, retry, and architecture feedback
 

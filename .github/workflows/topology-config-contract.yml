@@ -1,0 +1,40 @@
+name: topology-config-contract
+
+on:
+  push:
+    paths:
+      - "docs/experiments/schemas/**"
+      - "docs/experiments/examples/**"
+      - "tools/experiments/**"
+      - "tests/experiments/**"
+      - "requirements-experiments.txt"
+      - ".github/workflows/topology-config-contract.yml"
+  pull_request:
+    paths:
+      - "docs/experiments/schemas/**"
+      - "docs/experiments/examples/**"
+      - "tools/experiments/**"
+      - "tests/experiments/**"
+      - "requirements-experiments.txt"
+      - ".github/workflows/topology-config-contract.yml"
+
+jobs:
+  validate-config-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install schema-validation dependencies
+        run: python -m pip install -r requirements-experiments.txt
+      - name: Validate Draft 2020-12 schema and positive example
+        run: python tools/experiments/validate_topology_config.py docs/experiments/examples/example.config.valid.yaml
+      - name: Reject negative example
+        run: |
+          if python tools/experiments/validate_topology_config.py docs/experiments/examples/example.config.invalid.yaml; then
+            echo "The deliberately invalid example was accepted."
+            exit 1
+          fi
+      - name: Run schema regression tests
+        run: python -m unittest discover -s tests/experiments -v
