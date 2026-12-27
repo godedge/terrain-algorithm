@@ -7,10 +7,21 @@ ridge widths use the same arbitrary vertical/planimetric unit.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Sequence
 
 import numpy as np
 from numpy.typing import NDArray
+
+
+def _require_integer(name: str, value: int, minimum: int) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < minimum:
+        raise ValueError(f"{name} must be an integer >= {minimum}")
+
+
+def _require_finite(name: str, value: float) -> None:
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite")
 
 
 @dataclass(frozen=True)
@@ -24,11 +35,15 @@ class Ridge:
     def __post_init__(self) -> None:
         if len(self.points) < 2:
             raise ValueError("a ridge needs at least two points")
+        _require_finite("ridge crest", self.crest)
+        _require_finite("ridge width", self.width)
         if self.width <= 0:
             raise ValueError("ridge width must be positive")
         if self.crest < 0:
             raise ValueError("ridge crest must be non-negative")
-        if any(not np.isfinite(v) for p in self.points for v in p):
+        if any(len(point) != 2 for point in self.points):
+            raise ValueError("each ridge point must contain exactly two coordinates")
+        if any(not math.isfinite(float(v)) for point in self.points for v in point):
             raise ValueError("ridge coordinates must be finite")
 
 
@@ -42,8 +57,15 @@ class TerrainConfig:
     roughness: float = 0.0
 
     def __post_init__(self) -> None:
-        if self.width < 2 or self.height < 2:
-            raise ValueError("terrain dimensions must both be >= 2")
+        _require_integer("width", self.width, 2)
+        _require_integer("height", self.height, 2)
+        _require_integer("seed", self.seed, 0)
+        for name, value in (
+            ("base_elevation", self.base_elevation),
+            ("background_relief", self.background_relief),
+            ("roughness", self.roughness),
+        ):
+            _require_finite(name, value)
         if self.base_elevation < 0 or self.background_relief < 0:
             raise ValueError("elevations must be non-negative")
         if not 0.0 <= self.roughness <= 1.0:
@@ -95,7 +117,6 @@ def generate_heightfield(
         field = np.maximum(field, config.base_elevation + influence)
 
     if config.background_relief:
-        # A smooth, deterministic low-frequency background component.
         nx = xx / max(config.width - 1, 1)
         ny = yy / max(config.height - 1, 1)
         broad = np.sin(np.pi * nx) ** 2 * np.sin(np.pi * ny) ** 2
@@ -104,7 +125,6 @@ def generate_heightfield(
     if config.roughness:
         rng = np.random.default_rng(config.seed)
         noise = rng.standard_normal(field.shape)
-        # Keep roughness bounded and subordinate to the structural field.
         amplitude = config.roughness * max(float(np.ptp(field)), 1.0) * 0.02
         field += amplitude * noise
 
