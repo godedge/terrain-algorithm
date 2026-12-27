@@ -77,9 +77,22 @@ Use the following provisional policy:
 - Run a full structural analysis at a configurable baseline interval of
   N_topo evolution steps.
 - Permit field-side change signals to request an earlier analysis.
-- Estimate a local structural-change timescale for tracked feature i as
-  tau_i = s_i / max(|ds_i/dt|, epsilon), where s_i is its current
-  significance measure and ds_i/dt is its estimated rate of change.
+- Keep persistence p_i (the extractor's birth-death value used for filtering)
+  separate from the scheduling signal s_i(t). Pairing changes and persistence
+  threshold crossings can be discontinuous, so persistence itself is not
+  treated as a differentiable scheduling signal. Define s_i(t) as a continuous
+  field-derived observable on a fixed support for the feature class (for example,
+  local-relief or saddle-to-neighbouring-divide elevation contrast).
+- Estimate ds_i/dt by a finite-difference slope over a configurable window of
+  at least three field observations. The initial candidate is the median of
+  pairwise slopes. Record the observations, window, and estimate. Do not
+  differentiate across identity reassignment; reset the history or mark the
+  estimate unavailable.
+- Estimate tau_i = max(|s_i|, s_floor) /
+  max(|ds_i/dt|, rate_floor), where s_floor and rate_floor are explicit,
+  scale-aware configuration values. Features below a configured minimum
+  support/significance are excluded from adaptive scheduling and use the
+  baseline interval.
 - Choose the next analysis interval so that
   dt_topo <= eta * min_i(tau_i) over tracked features, subject to configured
   lower and upper computational bounds. eta is a dimensionless safety factor
@@ -88,7 +101,11 @@ Use the following provisional policy:
   record that the interval was not adaptively justified.
 
 This is a scheduling heuristic, not a proof that no event can be missed.
-Validation must include synthetic fast-event cases and timestep refinement.
+Validation must compare predicted intervals with high-frequency reference
+snapshots, include fast-event cases, and repeat under timestep refinement.
+The scheduling observable, finite-difference window, floors, and eta must be
+reported in every experiment; they are calibration parameters, not universal
+constants.
 
 ### 2. Structural consistency criteria
 
@@ -112,9 +129,51 @@ extraction configuration used to create it. At minimum, validate:
 - **Numerical robustness:** report residuals and counts of unresolved,
   degenerate, or ambiguous cells rather than silently forcing a classification.
 
-Tolerance values must be scale-aware (grid spacing, elevation scale, and
-floating-point precision) and documented per test. The exact discrete
-definitions depend on the topology method selected in criterion 4.
+Make each check measurable and include its result in the snapshot report:
+
+- Critical-point support rate = supported reported points / all reported
+  points. Re-evaluate the named discrete critical-point predicate on each
+  stored support neighborhood; any unsupported point cannot be published as
+  confirmed.
+- Elevation agreement: report maximum and RMS absolute residual. Use
+  tol_z = max(k_fp * eps * Z_scale, alpha_z * Z_scale), with nonzero documented
+  Z_scale, machine epsilon eps, and explicit k_fp and alpha_z configuration
+  parameters.
+- Manifold / edge support: sample each segment at spacing no larger than one
+  grid cell; test each sample against the method's discrete flow, watershed
+  boundary, or channel relation. Report supported-sample fraction, maximum
+  grid-distance, and unsupported segment length. Configure acceptance fraction
+  and distance tolerance; endpoint-only checks are insufficient.
+- Ordering constraints: enumerate method-specific incidence, pairing, and
+  ordering invariants and report violation count. Any hard-invariant violation
+  blocks VALID status.
+- Watershed consistency: define labels for flats, boundaries, and no-outlet
+  cells. Verify each in-domain cell has exactly one valid basin label or an
+  explicitly declared unassigned category. Report unassigned fraction and
+  duplicate/conflicting assignments; undeclared unassigned cells or duplicates
+  fail the partition check.
+- Numerical robustness: report residual distributions, unresolved/degenerate/
+  ambiguous fractions, and their spatial clustering. Compare them with
+  configured per-test budgets. A region exceeding its configured failure-rate
+  budget is extraction-unreliable, not evidence of physical transition.
+
+Classify snapshots explicitly:
+- VALID: all hard invariants pass and all configured quantitative budgets are
+  met; eligible for topology publication and downstream structural signals.
+- UNCERTAIN: no hard invariant fails, but a soft metric exceeds its warning
+  budget or local ambiguity remains; diagnostics/visualisation only, not event
+  confirmation or authoritative structural signals.
+- STALE: source field version/hash is not current, or extractor configuration
+  is obsolete; excluded from current calculations and field-side triggering,
+  retained only as historical evidence.
+- EXTRACTION_UNRELIABLE(region): spatially clustered/repeated failures exceed
+  the regional budget; affected region excluded from event confirmation and
+  accompanied by diagnostics.
+
+All numeric budgets, sampling rules, and scale definitions must be explicit
+in experiment configuration before a run. The ADR does not claim universal
+thresholds; calibration must publish chosen values and sensitivity results.
+The discrete predicates depend on the method selected in criterion 4.
 
 ### 3. Structural identity matching
 
@@ -132,10 +191,20 @@ unmatched and many-to-many relationships explicitly as births, deaths, merges,
 splits, or **re-pairing / reassignment**. A feature may retain spatial identity
 while its persistence pairing changes; that must be a distinct event.
 
-The exact score, weights, and assignment algorithm remain experimental. Tests
-must include crowded features, equal-score ties, one-to-many and many-to-one
-changes, and pairing changes without spatial relocation. Matching must be
-deterministic for a fixed input and configuration.
+Normalize the association score to [0, 1] with documented component
+normalization and weights. A pair is eligible for unchanged-feature matching
+only if its score is at least configured T_match and type/incidence constraints
+are compatible. Calibrate T_match on labelled synthetic sequences and report
+precision, recall, and false-match rate.
+
+If the best and second-best eligible scores differ by less than configured
+ambiguity margin delta_amb, emit AMBIGUOUS rather than forcing a winner. Exact
+ties are ambiguous unless independent constraints resolve them. Ambiguous
+identities remain diagnostic only and cannot support event attribution.
+Deterministic tie handling is required, but determinism does not override
+ambiguity. T_match, delta_amb, weights, and assignment algorithm remain
+experimental. Test crowded features, near-equal and equal-score ties,
+merge/split, and re-pairing without spatial relocation.
 
 ### 4. Discrete topology and persistence method
 
@@ -147,10 +216,18 @@ Evaluate at least:
 - a Forman-style discrete gradient formulation, if a correct and maintainable
   implementation is feasible.
 
-For each candidate, specify connectivity (e.g. 4- or 8-neighborhood), boundary
-handling, equal-height / flat-region treatment, degenerate critical-point
-handling, and deterministic tie-breaking. These choices are part of the
-algorithm, not implementation details.
+Before implementing Forman, perform a feasibility spike documenting the cell
+complex and data association. A regular quadrilateral grid is naturally a
+cubical complex; compare a cubical-complex discrete Morse route with a
+triangulated route, including diagonal policy and connectivity consequences.
+If neither route preserves intended grid semantics maintainably, keep Forman
+as a conceptual comparator in the first experiment round rather than silently
+substituting another complex.
+
+For each implemented candidate, specify connectivity (e.g. 4- or
+8-neighborhood), boundary handling, equal-height / flat-region treatment,
+degenerate critical-point handling, and deterministic tie-breaking. These
+choices are part of the algorithm, not implementation details.
 
 Evaluate persistence simplification separately from raw extraction. Record
 which critical-point pairs are cancelled, the persistence measure used, and
@@ -159,46 +236,80 @@ watershed stability, and event detection. Use synthetic fields with known
 critical points and controlled noise, then compare against hand-constructed
 reference cases.
 
+Each candidate's experiment report must include measurable gates:
+
+- Correctness: precision/recall against analytic or explicitly enumerated
+  critical points, location error in grid units, and partition/invariant
+  violations. Unambiguous representable noiseless fixtures must match their
+  declared expected result exactly. If discretization prevents exact matching,
+  declare the expected equivalence class before the run.
+- Stability: feature match rate under controlled perturbations, feature-count
+  variation, critical-point displacement in grid units, and (when diagrams
+  exist) bottleneck-distance change normalized by perturbation amplitude.
+  Report distributions over repeated perturbations and continuous analytic
+  reference fields sampled at multiple resolutions where possible.
+- Cost: wall-clock runtime and peak memory for extraction, simplification,
+  and validation separately, at 256x256 and larger target grids. Record
+  hardware, software versions, and inputs. A candidate cannot pass the cost
+  gate until project-specific runtime and memory budgets are declared before
+  comparison; without budgets, measurements are reported but remain unqualified.
+
 Morse-Smale complex plus persistence simplification remains a candidate until
-these tests establish acceptable correctness, stability, and computational
-cost. No threshold value is standardized by this ADR.
+these tests establish the project-approved correctness, stability, and cost
+budgets. Thresholds and budgets are versioned experiment configuration, not
+hidden constants. No universal threshold is standardized by this ADR.
 
 ## Pending-event state machine
 
 Field-side signals and periodic structural analysis are independent evidence
 streams. A signal may create a pending event, but the structural layer is only
-updated after confirmation.
+updated after confirmation by a VALID snapshot and an unambiguous association.
 
 Provisional states:
 
 - DETECTED: a field-side signal requests review.
 - PENDING: awaiting an independent structural snapshot.
-- CONFIRMED: the snapshot supports a significant structural change; publish
-  the new topology version.
-- REJECTED: the snapshot does not support the signal or the change is below
-  significance.
+- CONFIRMED: a VALID snapshot supports a significant structural change and
+  identity/event association is unambiguous; publish the new topology version.
+- REJECTED: a VALID snapshot does not support the signal or the change is below
+  the configured significance criterion.
 - EXPIRED: confirmation did not arrive within the configured number of
   evolution steps; retain the event in the log but do not change topology.
 
-A confirmed event records both evidence sources, the field versions, the
-significance values, and the matching result. Expiration is not proof that no
-physical change occurred; it means the event was not confirmed under the
-configured observation policy.
+The significance threshold and expiration interval are explicit, jointly
+calibrated configuration parameters. Until calibrated, events may be logged
+as experimental observations but cannot update authoritative topology. Stale,
+uncertain, or extraction-unreliable snapshots cannot confirm or reject events.
+
+If a field-side signal persists after expiry, a new detection must reference
+the prior expired event through a lineage identifier and classify it as a
+continuation, recurrence, or newly separated signal. The temporal/spatial
+association policy is configurable and must be tested to avoid duplicate
+expiry records or permanently suppressed signals.
+
+A confirmed event records both evidence sources, field versions, significance
+values, validation status, matching result, and lineage. Expiration is not
+proof that no physical change occurred; it means the event was not confirmed
+under the configured observation policy.
 
 ## Validation plan
 
 Before this architecture is treated as approved:
 
 1. Build synthetic scalar fields with analytically or manually known peaks,
-   saddles, pits, ridges, and watershed partitions.
+   saddles, pits, ridges, and watershed partitions, including continuous
+   analytic fields sampled at multiple resolutions.
 2. Add controlled amplitude noise and compare raw versus simplified topology.
 3. Repeat with grid refinement and small perturbations to test stability.
-4. Construct synthetic merge, split, and re-pairing sequences to test identity
-   tracking and event states.
+4. Construct synthetic merge, split, re-pairing, ambiguous-match, and
+   persistent-signal-after-expiry sequences to test identity tracking/events.
 5. Test fast events at different dt_topo intervals and compare against a
    high-frequency reference extraction.
-6. Measure runtime and memory on representative grids, including the target
-   256x256 prototype and larger planned grids.
+6. Measure runtime and peak memory for extraction, simplification, and
+   validation separately on 256x256 and larger grids; declare project budgets
+   before calling a candidate acceptable.
+7. Inject localized extraction failures and verify regional unreliability is
+   reported without being interpreted as a field event.
 7. Keep field-layer numerical tests separate from topology extraction tests;
    topology failure must not silently alter or invalidate the physical field.
 
@@ -209,7 +320,9 @@ Before this architecture is treated as approved:
 - Physical evolution remains grounded in conservative field calculations.
 - Topological interpretation can change without forcing artificial changes to
   the field.
-- Structural uncertainty, persistence, and temporal identity become explicit.
+- Structural uncertainty, persistence, provenance, and temporal identity
+  become explicit.
+- Extraction instability can be distinguished from physical transition signals.
 - Alternative topology algorithms can be compared behind a stable interface.
 
 ### Costs and risks
@@ -219,8 +332,11 @@ Before this architecture is treated as approved:
   computational cost.
 - Event detection cannot guarantee zero missed events; observation intervals
   and significance thresholds must be calibrated.
-- A topology snapshot may temporarily be stale or uncertain relative to the
-  latest field version.
+- A topology snapshot may temporarily be stale, uncertain, or locally
+  extraction-unreliable relative to the latest field version.
+- Quantitative acceptance budgets require labelled fixtures and project-level
+  performance targets; this ADR defines the measurement contract, not final
+  universal numeric values.
 
 ## Scope boundaries
 
